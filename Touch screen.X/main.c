@@ -2,7 +2,8 @@
 #include <stdlib.h>
 #include "driverGLCD.h"
 #include "adc.h"
-
+#include "Tajmeri.h"
+#include "mq3_display_plot.h"
 
 _FOSC(CSW_FSCM_OFF & XT_PLL4);//instruction takt je isti kao i kristal//
 //_FOSC(CSW_ON_FSCM_OFF & HS3_PLL4);
@@ -21,13 +22,90 @@ const unsigned int AD_Xmax =3642;
 const unsigned int AD_Ymin =520;
 const unsigned int AD_Ymax =3450;
 
-unsigned int sirovi0,sirovi1;
-unsigned int broj,broj1,broj2,temp0,temp1; 
+
+unsigned int broj,broj1,broj2,temp0,temp1,temp2;
+
+volatile unsigned int t1_tick_flag = 0;
+int plot_x;
 
 //#define DRIVE_A PORTBbits.RB10
 //#define DRIVE_B PORTCbits.RC13
 #define DRIVE_A PORTCbits.RC13
 #define DRIVE_B PORTCbits.RC14
+
+
+// ------------------------------------------------------  
+// GLCD Picture name: koordinatniSistem.bmp            
+// GLCD Model: KS0108 128x64            
+// ------------------------------------------------------  
+
+const char KoordinatniSistem_bmp[1024]  = {
+   0,  4,  6,255,  6,  4,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,255,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,255,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,255,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,255,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,127, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 
+  64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 
+  64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 
+  64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 
+  64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 
+  64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 
+  64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 
+  64, 64, 64, 64, 64, 64, 64, 64, 64,240,224, 64,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+ 252,  4,  4,  4,  4,228, 20, 20, 20,228,  4,244,148,148,148,228, 
+   4,244,148,148,148,  4, 20, 20,244, 20, 20,  4,  4,  4,  4,252, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+  31, 16, 16, 16, 16, 19, 20, 20, 20, 19, 16, 23, 16, 16, 16, 16, 
+  16, 23, 20, 20, 20, 16, 16, 16, 23, 16, 16, 16, 16, 16, 16, 31, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 
+   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0 
+
+};
 
 void ConfigureTSPins(void)
 {
@@ -45,9 +123,9 @@ void ConfigureTSPins(void)
 //SERIJSKSA KOMUNIKACIJA
 void initUART1(void)
 {
-    U1BRG=0x0015;//ovim odredjujemo baudrate
+    U1BRG=0x0040;//ovim odredjujemo baudrate
 
-    U1MODEbits.ALTIO=0;//biramo koje pinove koristimo za komunikaciju osnovne ili alternativne
+    U1MODEbits.ALTIO=0;//biramo koje pinove koristimo za komunikaciju: osnovne (RF2 I RF3)
 
     IEC0bits.U1RXIE=1;//omogucavamo rx1 interupt
 
@@ -164,7 +242,7 @@ void Touch_Panel (void)
 	// ocitavamo y	
 	y_vrednost = temp1;// temp1 je vrednost koji nam daje AD konvertor na LEFT pinu	
 	
-//Ako želimo da nam X i Y koordinate budu kao rezolucija ekrana 128x64 treba skalirati vrednosti x_vrednost i y_vrednost tako da budu u opsegu od 0-128 odnosno 0-64
+//Ako ï¿½elimo da nam X i Y koordinate budu kao rezolucija ekrana 128x64 treba skalirati vrednosti x_vrednost i y_vrednost tako da budu u opsegu od 0-128 odnosno 0-64
 //skaliranje x-koordinate
 
     X=(x_vrednost-161)*0.03629;
@@ -185,13 +263,19 @@ void Touch_Panel (void)
 	
 void __attribute__((__interrupt__)) _ADCInterrupt(void) 
 {
-							
-	
-	sirovi0=ADCBUF0;//0
-	sirovi1=ADCBUF1;//1
+		
+    
+     /*za displej*/
+   	temp0=ADCBUF0;
+	temp1=ADCBUF1;
+    
+        /*za mq3*/		
+    temp2=ADCBUF2;
 
-	temp0=sirovi0;
-	temp1=sirovi1;
+        
+
+
+	
 
     IFS0bits.ADIF = 0;
 } 
@@ -211,11 +295,18 @@ Glcd_PutChar(temp+'0');
 data=data-temp*10;
 Glcd_PutChar(data+'0');
 }
+/*tajmer se koristi za periodicno ocitavanje mq3 senzora*/
 
+
+void __attribute__((__interrupt__, no_auto_psv)) _T1Interrupt(void)
+{
+    t1_tick_flag = 1;
+    IFS0bits.T1IF = 0; // or _T1IF = 0;
+}
 void main(void)
 {
-    enum STATE{START, SENZORMQ3, ISCRTAVANJE, FOTOOTPORNIK, PIRSENZOR, MOTORSERVO};
-    enum STATE stanje = START;
+    enum STATE{SETUP, START, SENZORMQ3, ISCRTAVANJE, FOTOOTPORNIK, PIRSENZOR, MOTORSERVO};
+    enum STATE stanje = SETUP;
     
 	ConfigureLCDPins();
 	ConfigureTSPins();
@@ -230,37 +321,107 @@ void main(void)
 	ADCON1bits.ADON=1;
 
 
+    Init_T1();
+
 
 	while(1)
-	{
-        Touch_Panel ();
+	{          
+
+       Touch_Panel ();
+       
+     
     
-		GoToXY(75,6);		
-		GLCD_Printf ("PONOVO");
         
-        
+        /*za Mq3 analogni ulaz*/
+        		TRISBbits.TRISB11=1;
+                ADCinit();//inicijalizacija AD konvertora
+            	ADCON1bits.ADON=1;//pocetak Ad konverzije 
+
         switch (stanje){
+
+               case SETUP:
+                                /*crtanje koo sistema*/
+                                    GoToXY(0,0);
+                                    GLCD_DisplayPicture (KoordinatniSistem_bmp);
+                                    plot_x=2;
+                                    
+                            stanje = START;
+                                    
+                        
+                break;
             case START:
-                if(zavrseno ==1)
-        {
-            if(buf[0]=='K' && buf[1]=='R' && buf[2]=='E' && buf[3]=='N' && buf[4]=='I' && n==5)
-            {
-               
-                RS232_putst("Pocetak rada\r\n");
+           
+
+                                    if(zavrseno ==1)
+                            {   RS232_putst("2");
+                                if(buf[0]=='K' && buf[1]=='R' && buf[2]=='E' && buf[3]=='N' && buf[4]=='I' && n==5)
+                                {
+
+                                    RS232_putst("Pocetak rada\r\n");
+
+                                    for(broj1=0;broj1<3000;broj1++)
+                                    for(broj2=0;broj2<1000;broj2++);
+                                }
+                                zavrseno = 0;
+                                buf[0] = 0; 
+                                n = 0;
+                            }
                 
-                for(broj1=0;broj1<3000;broj1++)
-                for(broj2=0;broj2<1000;broj2++);
-            }
-            zavrseno = 0;
-            buf[0] = 0; 
-            n = 0;
-        }
+                
+                 
+             
+                
+                
+                        stanje= SENZORMQ3;
                 break;
             case SENZORMQ3:
+             stanje= ISCRTAVANJE;
+                    /*ovo stanje moze da se obrise, skalirano temp2 je ulazna prom za crtanje po ekranu*/
+                    /*za sad je ovde sve ostalo*/
+
+                    /*ide od 0 do 4095*/
+                    /*treba skalirati na dimenzije ekrana */
+                            WriteUART1(' ');
+                    WriteUART1dec2string(temp2);
+                   
+                                                    // proveri dugme 
+                                    if ((40<X)&&(X<80)&& (1<Y)&&(Y<15))
+                                    {  
+                                    
+                                    stanje = SETUP;
+                                    }     
                 
                 break;
             case ISCRTAVANJE:
+/*chwck timer flag with if*/
+                            
+                            // if (x>= xmax){stop drawing, inc reaseng, x=0}
+                            // else{x++; plot the mq3 value:Y je skalirano temp2
+                            /* if ((1<X)&&(X<120)&& (17<Y)&&(Y<60))
+                                 LcdSetDot(X,64-Y);
+                                 else if... ako je y izvan granice, nacrtaj na granici*/
+                        unsigned int raw_mq3;
+                         unsigned int y_sensor;
+                                    if (t1_tick_flag){
+                                                          if(plot_x<120)  {
+                                                                t1_tick_flag = 0;
+
+                                                               raw_mq3 = temp2; // Latest reading (1200..3500)
+                                                                y_sensor = ScaleMq3ToBandY(temp2); // Scaled to 18..59
+
+                                                                if ((1 < plot_x) && (plot_x < 120) && (17 < y_sensor) && (y_sensor < 60))
+                                                                {
+                                                                    LcdSetDot(plot_x,(64 - y_sensor));
+                                                                } 
+                                                                plot_x++;
+
+                                                                
+                                                            }
+                                                            
+                                                        }                     
                 
+                
+                  stanje= START;
                 break;
             case FOTOOTPORNIK:
                 
@@ -271,7 +432,10 @@ void main(void)
             case MOTORSERVO:
                 
                 break;
-                   
+             
+             
+             
+           
         }
 		/*GLCD_Rectangle(3,3,120,46);
 		GLCD_Rectangle(60,47,113,57);

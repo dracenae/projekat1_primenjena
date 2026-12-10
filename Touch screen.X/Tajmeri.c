@@ -8,7 +8,21 @@
 #define TMR2_period 10000 /*  Fosc = 10MHz,
 					          1/Fosc = 0.1us !!!, 0.1us * 10000 = 1ms  */
 
+#define TMR1_period 10000U
 
+void Init_T1(void)
+{
+    TMR1 = 0;
+    PR1 = TMR1_period;
+
+    T1CONbits.TCS = 0;   // 0 = Internal clock (FCY = FOSC/4)
+    IPC0bits.T1IP = 3;   // T1 interrupt priority (0..7)
+	
+    IFS0bits.T1IF = 0;   // Clear interrupt flag
+    IEC0bits.T1IE = 1;   // Enable interrupt
+
+    T1CONbits.TON = 1;   // T1 on
+}
 void Init_T2(void)
 {
 	TMR2 = 0;
